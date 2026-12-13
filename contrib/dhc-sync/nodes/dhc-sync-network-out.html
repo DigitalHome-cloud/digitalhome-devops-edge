@@ -1,0 +1,36 @@
+<script type="text/javascript">
+    RED.nodes.registerType("dhc-sync-network-out", {
+        category: "digitalhome",
+        color:    "#B4CCF2",
+        defaults: {
+            name: { value: "" },
+            sync: { value: "", type: "dhc-sync-config", required: true }
+        },
+        inputs:  1,
+        outputs: 1,
+        icon: "font-awesome/fa-upload",
+        label: function () { return this.name || "send LAN scan"; },
+        paletteLabel: "LAN scan out"
+    });
+</script>
+
+<script type="text/html" data-template-name="dhc-sync-network-out">
+    <div class="form-row">
+        <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+        <input type="text" id="node-input-name">
+    </div>
+    <div class="form-row">
+        <label for="node-input-sync"><i class="fa fa-cloud"></i> Sync config</label>
+        <input type="text" id="node-input-sync">
+    </div>
+</script>
+
+<script type="text/html" data-help-name="dhc-sync-network-out">
+    <p>Sends the LAN crawl's result in <code>msg.payload</code> (<code>{ devices: [{ ip, mac, vendor, hostname, ports, role }], scanned_at }</code>)
+    to the cloud, for the home this edge is linked to. The Portal's Network page shows it beside the home's configuration.</p>
+    <p>Wire it behind a button only: a scan names the household's phones and laptops. The cloud keeps the latest scan only,
+    and never adds a device from it to the configuration unless a person does.</p>
+    <h3>Outputs</h3>
+    <p><code>msg.payload</code>: <code>{ ok: true, at, devices }</code> or <code>{ ok: false, error }</code>;
+    <code>msg.statusCode</code>: 200, 409 (not linked, no home, no scan) or 502.</p>
+</script>

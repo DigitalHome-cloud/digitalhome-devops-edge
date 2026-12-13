@@ -7,6 +7,7 @@
 
 ## Change log
 
+- **v0.3 — 2026-12-13** — §3.6 `POST /network/scan` and `/network/get`: the edge sends its LAN scan, on the person's request, for the home it is linked to (darkfactory ADR 0032).
 - **v0.2 — 2026-07-01** — Replaced unauthenticated register/welcome POST with RFC 8628 OAuth 2.0 Device Authorization Grant. Trust anchor is the user's Cognito login + `user_code` confirmation. Welcome payload moves from public → authenticated telemetry. Dashboard hosts the pairing UI (QR code + waiting-for-approval state) via `@flowfuse/node-red-dashboard`. Rationale: eliminate the unauthenticated payload injection surface v0.1 had.
 - **v0.1 — 2026-07-01** — Superseded. Unauthenticated welcome POST with pairing code + admin visual confirmation.
 
@@ -247,6 +248,38 @@ Refresh the current token before expiry. Called by the edge when
 **Response 200 OK:** same shape as §3.2 success.
 
 Old token remains valid for 60s to cover races.
+
+### 3.6 `POST /network/scan` and `POST /network/get` (auth)
+
+The home's network (darkfactory ADR 0032). The home is the one this edge is
+**linked to**, found from the token; the edge names none (a `homeId` it does
+send must be that home's, else 403).
+
+**Auth:** `Authorization: Bearer {device_token}`.
+
+`/network/scan` — the LAN as the edge last saw it, sent only when the person
+presses **Send scan to DHC** on the edge's Status page (never on a timer: a
+scan names the household's phones and laptops):
+
+```json
+{ "at": "2026-12-13T10:00:00Z",
+  "devices": [ { "ip": "192.168.1.2", "mac": "aa:bb:cc:dd:ee:ff", "vendor": "…", "hostname": "…", "ports": [80, 443], "role": "integration" } ] }
+```
+
+At most 512 devices; addresses that are no IPv4 are dropped, MACs normalised,
+text cut to 120 characters. The edge itself is in the list (`role: "edge"`),
+so the cloud can fill the planned edge server. The cloud keeps the **latest
+scan only** and adds nothing from it to the configuration: the Portal's
+Network page shows it beside the configured devices, and a person adds a
+device from it, or not.
+
+**Response 200:** `{ "status": "ok", "at": "…", "devices": 12 }`.
+
+`/network/get` `{ id? }` — the network of the live configuration (or a
+version or option): devices, addresses, reservations, findings.
+
+**Errors:** 401 invalid token · 410 revoked · 403 not linked to a home, or a
+different home named · 400 bad request.
 
 ### 3.5 Admin-facing endpoints (out of scope here)
 

@@ -23,6 +23,23 @@ const MIN_POLL_INTERVAL_S = 5;
 const DEFAULT_HEARTBEAT_S = 60;
 const NETWORK_BACKOFF_STEPS_MS = [1000, 2000, 4000, 8000, 16000, 32000, 60000];
 
+/** The wire body of POST /network/scan from the LAN crawl's result: what the cloud reads, nothing more (the home comes from the token). */
+function networkScanPayload(scan) {
+    const list = Array.isArray(scan?.devices) ? scan.devices : null;
+    if (!list) return null;
+    const devices = list.filter((d) => d && typeof d.ip === "string").slice(0, 512).map((d) => {
+        const o = { ip: d.ip };
+        if (d.mac) o.mac = String(d.mac);
+        if (d.vendor) o.vendor = String(d.vendor);
+        if (d.hostname) o.hostname = String(d.hostname);
+        if (Array.isArray(d.ports) && d.ports.length) o.ports = d.ports.filter((p) => Number.isInteger(p));
+        if (d.role) o.role = String(d.role);
+        return o;
+    });
+    const at = typeof scan.scanned_at === "string" ? scan.scanned_at : new Date().toISOString();
+    return { at, devices };
+}
+
 module.exports = function (RED) {
     function DhcSyncConfigNode(cfg) {
         RED.nodes.createNode(this, cfg);
@@ -285,6 +302,26 @@ module.exports = function (RED) {
             scheduleTelemetry(backoffMs() / 1000, false);
         }
 
+        // ── the LAN scan, sent on request (darkfactory ADR 0032) ───────────
+        // Only to the home this edge is linked to; the cloud keeps the latest
+        // scan only. Phones and laptops in it are shown in the Portal, never
+        // added to the configuration unless the person says so.
+        node.sendNetworkScan = async (scan) => {
+            if (node.fsm.state !== STATES.LINKED) return { ok: false, error: "not_linked" };
+            if (!normalizeHomeId(node.fsm.context.home_id)) return { ok: false, error: "no_home" };
+            const token = await secretsLib.readSecret(node.secretsDir, "device-token");
+            if (!token) return { ok: false, error: "not_linked" };
+            const payload = networkScanPayload(scan);
+            if (!payload) return { ok: false, error: "no_scan" };
+            const res = await node.oauth.postNetworkScan(token, payload);
+            if (res.kind === "ok") return { ok: true, at: res.data?.at, devices: res.data?.devices };
+            if (res.kind === "unauthorized" || res.kind === "gone") {
+                // the telemetry loop re-links: let it find out on its next tick
+                scheduleTelemetry(0, false);
+            }
+            return { ok: false, error: res.kind, status: res.status };
+        };
+
         // ── command endpoint (dashboard "Restart pairing" button) ──────────
         RED.httpAdmin.post("/dhc-sync/command", (req, res) => {
             const { action } = req.body || {};
@@ -354,3 +391,4 @@ module.exports = function (RED) {
 
     RED.nodes.registerType("dhc-sync-config", DhcSyncConfigNode);
 };
+module.exports.networkScanPayload = networkScanPayload;

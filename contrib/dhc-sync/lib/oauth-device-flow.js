@@ -94,6 +94,22 @@ class DhcOAuthClient {
     }
 
     /**
+     * POST /network/scan with bearer auth: the LAN as this edge last saw it, for the
+     * home it is linked to — the cloud finds it from the token (darkfactory ADR 0032).
+     * The cloud keeps only the latest.
+     * @param {{at?:string, devices:Array<{ip:string, mac?:string, vendor?:string, hostname?:string, ports?:number[], role?:string}>}} payload
+     * @returns {Promise<{kind:"ok"|"unauthorized"|"gone"|"forbidden"|"error", status?, data?, body?}>}
+     */
+    async postNetworkScan(bearer, payload) {
+        const { status, body } = await this._post("/network/scan", payload, { bearer });
+        if (status === 200) return { kind: "ok", data: body };
+        if (status === 401) return { kind: "unauthorized", status, body };
+        if (status === 403) return { kind: "forbidden", status, body };
+        if (status === 410) return { kind: "gone", status, body };
+        return { kind: "error", status, body };
+    }
+
+    /**
      * POST /token/rotate with bearer auth.
      */
     async rotateToken(bearer) {

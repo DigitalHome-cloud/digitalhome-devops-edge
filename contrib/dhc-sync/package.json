@@ -36,7 +36,8 @@
     "nodes": {
       "dhc-sync-config":   "nodes/dhc-sync-config.js",
       "dhc-sync-status":   "nodes/dhc-sync-status.js",
-      "dhc-sync-cbox-out": "nodes/dhc-sync-cbox-out.js"
+      "dhc-sync-cbox-out": "nodes/dhc-sync-cbox-out.js",
+      "dhc-sync-network-out": "nodes/dhc-sync-network-out.js"
     }
   },
   "files": [

@@ -144,20 +144,35 @@ export function Twin({ s }) {
   );
 }
 
-const ROLE_COLOR = { gateway: "var(--app-cat-2)", integration: "var(--app-cat-4)", network: "var(--app-cat-1)", device: "var(--app-cat-6)" };
+const SEND_ERR = { not_linked: "This edge is not linked to DigitalHome.Cloud.", no_home: "This edge is linked to no home yet.", no_scan: "Scan the network first.", forbidden: "DigitalHome.Cloud refused: this edge is not linked to that home." };
+const ROLE_COLOR = { gateway: "var(--app-cat-2)", edge: "var(--app-cat-3)", integration: "var(--app-cat-4)", network: "var(--app-cat-1)", device: "var(--app-cat-6)" };
 export function Network() {
   const { t } = useI18n();
   const [scan, setScan] = useState(null);
   const [busy, setBusy] = useState(false);
-  const run = async () => { setBusy(true); try { setScan(await appApi("lan-scan", {})); } catch { setScan({ error: t("scan failed") }); } setBusy(false); };
-  const groups = [["gateway", t("Gateway")], ["integration", t("Integrations")], ["network", t("Network and powerline")], ["device", t("Other devices")]];
+  const [sent, setSent] = useState(null);
+  const run = async () => { setBusy(true); setSent(null); try { setScan(await appApi("lan-scan", {})); } catch { setScan({ error: t("scan failed") }); } setBusy(false); };
+  // only on this button: the scan names the household's phones and laptops (darkfactory ADR 0032)
+  const send = async () => {
+    setBusy(true);
+    try {
+      const r = await appApi("lan-scan-send", {});
+      setSent(r && r.ok ? { text: "✓ " + t("Sent to DHC: {n} devices. The Portal's Network page shows them beside the home's configuration.", { n: r.devices }), cls: "ok" }
+        : { text: "✗ " + t(SEND_ERR[r && r.error] || "Could not send the scan."), cls: "err" });
+    } catch { setSent({ text: "✗ " + t("Could not send the scan."), cls: "err" }); }
+    setBusy(false);
+  };
+  const groups = [["gateway", t("Gateway")], ["edge", t("This edge")], ["integration", t("Integrations")], ["network", t("Network and powerline")], ["device", t("Other devices")]];
   const devs = (scan && scan.devices) || [];
   return (
     <section className="app-panel">
       <h2 className="app-panel__title">{t("Home network")}<span className="app-shell__spacer" />
         {scan && !scan.error && <span className="app-muted" style={{ fontSize: "0.8rem", fontWeight: 400 }}>{t("{n} devices on {net}", { n: scan.count, net: scan.subnet })}</span>}
         <button className="app-button app-button--ghost app-button--small" onClick={run} disabled={busy}>{busy ? t("scanning…") : t("Scan the network")}</button>
+        {scan && !scan.error && <button className="app-button app-button--small" onClick={send} disabled={busy}
+          title={t("Sends this scan to DigitalHome.Cloud, for this home only. The cloud keeps the latest scan; phones and laptops in it are never added to the home unless you do.")}>{t("Send scan to DHC")}</button>}
       </h2>
+      {sent && <Msg m={sent} />}
       {!scan && <p className="app-panel__hint">{t("Looks at every address of the home network: hardware vendor, name, open ports and role (CCU, Hue bridge, powerline adapters, router).")}</p>}
       {scan && scan.error && <Msg m={{ text: "✗ " + scan.error, cls: "err" }} />}
       {groups.map(([role, label]) => {
